@@ -11,7 +11,8 @@
 from __future__ import annotations
 
 import abc
-from typing import Generic, TypeVar
+from types import TracebackType
+from typing import Any, Generic, TypeVar, cast
 
 __all__ = ("Provider", "Override")
 
@@ -24,16 +25,26 @@ class Provider(abc.ABC, Generic[T]):
     Signposts something that can be injected.
     """
 
-    _override: Provider | None = None
+    _override: Provider[Any] | None = None
 
-    def __call__(self, *args, **kwargs) -> T:
+    def __call__(self, *args: Any, **kwargs: Any) -> T:
         """
         Evaluate the provider, will select override if present.
         """
         if self._override is not None:
-            return self._override()
+            return cast(T, self._override())
 
         return self._evaluate()
+
+    @property
+    def injected(self) -> T:
+        """
+        This provider, as the default of an argument to inject.
+
+        Type checkers see the type that is provided, so `client: Client = ClientProvider.injected` is correct to
+        them. It is still the provider, so call the provider itself to get a value.
+        """
+        return cast(T, self)
 
     @abc.abstractmethod
     def _evaluate(self) -> T:
@@ -48,7 +59,7 @@ class Provider(abc.ABC, Generic[T]):
         """
         return Override(self, provider)
 
-    def override_existing(self, value: U) -> Override[Provider[U]]:
+    def override_existing(self, value: U) -> Override[Provider[U] | None]:
         """
         Override the current provider with an existing singleton.
         """
@@ -64,12 +75,12 @@ class Override(Generic[T]):
 
     __slots__ = ("_base", "_override", "_before")
 
-    def __init__(self, base: Provider, override: Provider[T] | None = None):
+    def __init__(self, base: Provider[Any], override: T | None = None) -> None:
         # noinspection PyProtectedMember
         self._before = base._override
         self._base = base
         self._override = override
-        base._override = override
+        base._override = cast("Provider[Any] | None", override)
 
     def __enter__(self) -> Override[T]:
         return self
@@ -80,5 +91,10 @@ class Override(Generic[T]):
         """
         self._base._override = self._before
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         self.disable()

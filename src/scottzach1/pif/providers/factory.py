@@ -10,7 +10,7 @@
 
 import functools
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from scottzach1.pif.providers.provider import Provider
 from scottzach1.pif.providers.util import intercept_args
@@ -27,7 +27,7 @@ class Factory(Provider[T]):
 
     __slots__ = ("_func",)
 
-    def __init__(self, func: Callable[..., T], *args, **kwargs):
+    def __init__(self, func: Callable[..., T], *args: Any, **kwargs: Any) -> None:
         self._func = functools.partial(intercept_args(func), *args, **kwargs)
 
     def _evaluate(self) -> T:

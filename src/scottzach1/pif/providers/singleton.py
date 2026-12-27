@@ -11,7 +11,7 @@
 import functools
 import threading
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Any, TypeVar, cast
 
 from scottzach1.pif.providers.provider import Provider
 from scottzach1.pif.providers.util import intercept_args
@@ -31,15 +31,15 @@ class Singleton(Provider[T]):
 
     __slots__ = ("_func", "_lock", "_result")
 
-    def __init__(self, func: Callable[..., T], *args, **kwargs):
+    def __init__(self, func: Callable[..., T], *args: Any, **kwargs: Any) -> None:
         self._func = functools.partial(intercept_args(func), *args, **kwargs)
         # Reentrant, in case creating the instance leads back to this provider.
         self._lock = threading.RLock()
-        self._result = UNSET
+        self._result: Any = UNSET
 
     def _evaluate(self) -> T:
         if self._result is UNSET:
             with self._lock:
                 if self._result is UNSET:
                     self._result = self._func()
-        return self._result
+        return cast(T, self._result)

@@ -23,7 +23,7 @@ class ExistingSingleton(Provider[T]):
 
     __slots__ = ("t",)
 
-    def __init__(self, t: T):
+    def __init__(self, t: T) -> None:
         self.t = t
 
     def _evaluate(self) -> T:

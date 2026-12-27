@@ -193,3 +193,19 @@ def test_wire_methods():
     assert isinstance(service.method()[1], providers.Singleton)
     assert isinstance(service.class_method()[1], providers.Singleton)
     assert isinstance(service.static_method(), providers.Singleton)
+
+
+def test_injected():
+    """
+    Test that `injected` is the provider itself, and follows its overrides.
+    """
+    provider = provide("a")
+    assert provider.injected is provider
+
+    @wiring.inject
+    def func(a: str = provider.injected):
+        return a
+
+    assert func() == "a_injected"
+    with provider.override_existing("override"):
+        assert func() == "override"

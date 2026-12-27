@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [v1.2.0] - Unreleased
+
+### Added
+
+- `provider.injected`, for use as the default of an argument: `client: Client = ClientProvider.injected`. It is the
+  provider itself, but type checkers see the type that it provides. A plain `ClientProvider` still works
+- `Blank[str]()` says what a blank provider will provide
+- The package has type information (`py.typed`). Mypy now reads it, and so reports plain providers as defaults
+
 ## [v1.1.0] - 2026-12-27
 
 ### Added
