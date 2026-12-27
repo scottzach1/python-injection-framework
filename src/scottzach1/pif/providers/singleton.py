@@ -6,9 +6,10 @@
 #
 #        Zac Scott (github.com/scottzach1)
 #
-#  https://github.com/scottzach1/python-injector-framework
+#  https://github.com/scottzach1/python-injection-framework
 
 import functools
+import threading
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -23,18 +24,22 @@ UNSET = object()
 
 class Singleton(Provider[T]):
     """
-    Provide a singleton instance.
+    Provide a singleton instance, created on first use and only once, even with several threads.
 
     Note that overriding any provider arguments will not cause the singleton to reevaluate.
     """
 
-    __slots__ = ("_func", "_func", "_result", "_depends")
+    __slots__ = ("_func", "_lock", "_result")
 
     def __init__(self, func: Callable[..., T], *args, **kwargs):
         self._func = functools.partial(intercept_args(func), *args, **kwargs)
+        # Reentrant, in case creating the instance leads back to this provider.
+        self._lock = threading.RLock()
         self._result = UNSET
 
     def _evaluate(self) -> T:
         if self._result is UNSET:
-            self._result = self._func()
+            with self._lock:
+                if self._result is UNSET:
+                    self._result = self._func()
         return self._result

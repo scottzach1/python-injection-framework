@@ -6,7 +6,7 @@
 #
 #        Zac Scott (github.com/scottzach1)
 #
-#  https://github.com/scottzach1/python-injector-framework
+#  https://github.com/scottzach1/python-injection-framework
 from typing import TypeVar
 
 from scottzach1.pif.providers.provider import Provider
@@ -16,7 +16,7 @@ __all__ = ("ExistingSingleton",)
 T = TypeVar("T")
 
 
-class ExistingSingleton(Provider):
+class ExistingSingleton(Provider[T]):
     """
     Provide an existing object instance.
     """

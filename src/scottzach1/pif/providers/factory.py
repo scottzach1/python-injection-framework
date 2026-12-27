@@ -6,7 +6,7 @@
 #
 #        Zac Scott (github.com/scottzach1)
 #
-#  https://github.com/scottzach1/python-injector-framework
+#  https://github.com/scottzach1/python-injection-framework
 
 import functools
 from collections.abc import Callable
@@ -20,12 +20,12 @@ __all__ = ("Factory",)
 T = TypeVar("T")
 
 
-class Factory(Provider):
+class Factory(Provider[T]):
     """
     Generate a new instance every call.
     """
 
-    __slots__ = ("_func", "_depends")
+    __slots__ = ("_func",)
 
     def __init__(self, func: Callable[..., T], *args, **kwargs):
         self._func = functools.partial(intercept_args(func), *args, **kwargs)

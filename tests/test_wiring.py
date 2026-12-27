@@ -1,5 +1,9 @@
+import asyncio
 import inspect
+import types
 from unittest.mock import MagicMock
+
+import pytest
 
 from scottzach1.pif import providers, wiring
 
@@ -121,3 +125,71 @@ def test_patch_positional_or_keyword():
     assert p1("a", "b", "c1", "c2") == ("a", "b", "c1", "c2", "d_default", "e_injected")
     assert p1("a", "b", "c1", "c2", d="d") == ("a", "b", "c1", "c2", "d", "e_injected")
     assert p1("a", "b", "c1", "c2", d="d", e="e") == ("a", "b", "c1", "c2", "d", "e")
+
+
+def test_missing_required_positional_only():
+    """
+    Test that a missing required argument is an error, and is not filled with a placeholder.
+    """
+
+    @wiring.inject
+    def func(a, b=provide("b"), /):
+        return a, b
+
+    with pytest.raises(TypeError, match="missing 1 required positional argument: 'a'"):
+        func()
+
+
+def test_inject_async():
+    """
+    Test that an injected coroutine function works, and is still recognised as one.
+    """
+
+    @wiring.inject
+    async def func(a=provide("a")):
+        return a
+
+    assert inspect.iscoroutinefunction(func)
+    assert asyncio.run(func()) == "a_injected"
+
+
+def test_inject_twice():
+    """
+    Test that a function is only patched once.
+    """
+    func = wiring.inject(my_func)
+
+    assert wiring.inject(func) is func
+    assert wiring.unpatch_method(func) is my_func
+
+
+def test_wire_methods():
+    """
+    Test wiring for each kind of method, called on the class and on an instance.
+    """
+
+    class Service:
+        def method(self, a=provide("a")):
+            return self, a
+
+        @classmethod
+        def class_method(cls, a=provide("a")):
+            return cls, a
+
+        @staticmethod
+        def static_method(a=provide("a")):
+            return a
+
+    module = types.ModuleType("module")
+    module.Service = Service
+    service = Service()
+
+    wiring.wire([module])
+    assert service.method() == (service, "a_injected")
+    assert service.class_method() == Service.class_method() == (Service, "a_injected")
+    assert service.static_method() == Service.static_method() == "a_injected"
+
+    wiring.unwire([module])
+    assert isinstance(service.method()[1], providers.Singleton)
+    assert isinstance(service.class_method()[1], providers.Singleton)
+    assert isinstance(service.static_method(), providers.Singleton)
