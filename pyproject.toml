@@ -40,9 +40,9 @@ include = ["src", "tests", "examples", "CHANGELOG.md"]
 [dependency-groups]
 dev = [
     "coverage>=7.6.12",
-    "mypy>=1.18",
     "pre-commit>=4.1.0",
     "pytest>=8.3.4",
+    "ty>=1.5.0",
 ]
 
 [tool.pytest.ini_options]
@@ -60,12 +60,11 @@ branch = true
 fail_under = 95
 show_missing = true
 
-[tool.mypy]
-strict = true
-mypy_path = "src"
-namespace_packages = true
-explicit_package_bases = true
-files = ["src", "examples/simple_service/main.py", "tests/typed.py"]
+[tool.ty.src]
+include = ["src", "examples/simple_service/main.py", "tests/typed.py"]
+
+[tool.ty.rules]
+unused-ignore-comment = "error"
 
 [tool.ruff]
 line-length = 120
@@ -78,9 +77,15 @@ select = [
     "B", # flake8-bugbear
     "SIM", # flake8-simplify
     "I", # isort
+    "ANN", # flake8-annotations, as ty accepts functions without types
 ]
-ignore = ["B008"]
+ignore = [
+    "ANN401", # Any is right for arguments that are only passed on
+    "B008",
+]
 fixable = ["ALL"]
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]  # Unused imports
+"tests/test_*.py" = ["ANN"]
+"examples/*/test.py" = ["ANN"]

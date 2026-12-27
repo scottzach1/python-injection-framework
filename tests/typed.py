@@ -1,5 +1,5 @@
 """
-Checked by mypy, and never run. An unused `type: ignore` is an error, so each one here has to hide a real mistake.
+Checked by ty, and never run. An unused `ty: ignore` is an error, so each one here has to hide a real mistake.
 """
 
 from typing import assert_type
@@ -32,15 +32,15 @@ async def fetch_async(client: Client = ClientProvider.injected) -> str:
 
 
 @wiring.inject
-def wrong_provider(client: Client = Url.injected) -> None: ...  # type: ignore[assignment]
+def wrong_provider(client: Client = Url.injected) -> None: ...  # ty: ignore[invalid-parameter-default]
 
 
 async def main() -> None:
     assert_type(fetch("path"), str)
     assert_type(fetch("path", Client("url"), url="url"), str)
     assert_type(await fetch_async(), str)
-    fetch()  # type: ignore[call-arg]
-    fetch(1)  # type: ignore[arg-type]
+    fetch()  # ty: ignore[missing-argument]
+    fetch(1)  # ty: ignore[invalid-argument-type]
 
 
 with ClientProvider.override_existing(Client("url")) as override:

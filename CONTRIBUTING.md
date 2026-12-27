@@ -18,12 +18,12 @@ uv run pre-commit install
 
 ```sh
 uv run pytest
-uv run mypy
+uv run ty check
 uv run pre-commit run --all-files
 ```
 
 The tests also run every Python example in the README, so each has to be a whole program.
-`tests/typed.py` is not run, but checked by mypy.
+`tests/typed.py` is not run, but checked by ty.
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 `dev/banner.sh` draws the banner. It needs Chrome and ffmpeg.
