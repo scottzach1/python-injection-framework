@@ -8,16 +8,20 @@
 #
 #  https://github.com/scottzach1/python-injection-framework
 
+from typing import NoReturn, TypeVar
+
 from scottzach1.pif import exceptions
 from scottzach1.pif.providers.provider import Provider
 
+T = TypeVar("T")
 
-class Blank(Provider):
+
+class Blank(Provider[T]):
     """
-    A placeholder for a provider.
+    A placeholder for a provider. Say what it will provide with `Blank[str]()`.
     """
 
-    __slots__ = tuple()
+    __slots__ = ()
 
-    def _evaluate(self) -> None:
+    def _evaluate(self) -> NoReturn:
         raise exceptions.BlankProviderException()

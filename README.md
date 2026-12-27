@@ -30,7 +30,7 @@ ClientProvider = providers.Singleton(Client, url="https://example.com")
 
 
 @wiring.inject
-def fetch(path: str, client: Client = ClientProvider) -> str:
+def fetch(path: str, client: Client = ClientProvider.injected) -> str:
     return f"{client.url}/{path}"
 
 
@@ -58,15 +58,15 @@ Or `uv add python-injection-framework`. It needs Python 3.11 or later.
 | `Singleton(func, *args, **kwargs)` | The result of `func`, which is called once, on first use            |
 | `Factory(func, *args, **kwargs)`   | A new result of `func` each time                                    |
 | `ExistingSingleton(value)`         | A value that you already have                                       |
-| `Blank()`                          | Nothing: it raises `BlankProviderException` until you override it   |
+| `Blank[str]()`                     | Nothing: it raises `BlankProviderException` until you override it   |
 
 The arguments of `Singleton` and `Factory` can be providers too:
 
 ```python
 from scottzach1.pif import providers
 
-Token = providers.Blank()
-Headers = providers.Factory(dict, authorization=Token)
+Token = providers.Blank[str]()
+Headers = providers.Factory(dict[str, str], authorization=Token)
 
 Token.override_existing("secret")
 
@@ -74,6 +74,10 @@ assert Headers() == {"authorization": "secret"}
 ```
 
 ### Injecting
+
+Give an argument `provider.injected` as its default. Type checkers then see the type that is
+provided, and report it if that is not the type of the argument. At runtime it is the
+provider itself, so `client: Client = ClientProvider` also works, but type checkers reject it.
 
 `@wiring.inject` handles one function, as in the first example. It also works on `async`
 functions.
@@ -85,7 +89,10 @@ decorator. `wiring.unwire` undoes that.
 from scottzach1.pif import providers, wiring
 
 
-def greet(name: str = providers.ExistingSingleton("world")) -> str:
+Name = providers.ExistingSingleton("world")
+
+
+def greet(name: str = Name.injected) -> str:
     return f"hello {name}"
 
 
@@ -125,8 +132,6 @@ assert Name() == "original"
   afterwards, so override the `Singleton` itself.
 - `wire` changes the functions in a module. Code that ran `from module import function` before
   that still has the old one.
-- Type checkers can object to a provider as the default of an argument with another type, such
-  as `client: Client = ClientProvider`.
 
 [examples/](https://github.com/scottzach1/python-injection-framework/tree/main/examples) has a
 small application with a test.

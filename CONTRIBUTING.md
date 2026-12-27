@@ -18,10 +18,12 @@ uv run pre-commit install
 
 ```sh
 uv run pytest
+uv run mypy
 uv run pre-commit run --all-files
 ```
 
 The tests also run every Python example in the README, so each has to be a whole program.
+`tests/typed.py` is not run, but checked by mypy.
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 `dev/banner.sh` draws the banner. It needs Chrome and ffmpeg.
@@ -29,6 +31,6 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 ## Releasing
 
 1. Set the version with `uv version`, and add the date to its section in `CHANGELOG.md`.
-2. Once that is on `main`, push a signed tag such as `v1.1.0`.
+2. Once that is on `main`, push a signed tag such as `v1.2.0`.
 
 GitHub Actions then runs all checks and uploads the package to PyPI.

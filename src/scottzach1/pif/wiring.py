@@ -14,7 +14,7 @@ import inspect
 import itertools
 import types
 from collections.abc import Callable, Iterable
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from scottzach1.pif.providers.provider import Provider
 from scottzach1.pif.providers.util import intercept_args as intercept
@@ -50,7 +50,7 @@ def patch_args(
     return args, kwargs
 
 
-TCallable = TypeVar("TCallable", bound=Callable)
+TCallable = TypeVar("TCallable", bound=Callable[..., Any])
 
 
 def inject(func: TCallable) -> TCallable:
@@ -74,7 +74,7 @@ def inject(func: TCallable) -> TCallable:
     if inspect.iscoroutinefunction(func):
         # Stays a coroutine function, which frameworks check for.
         @functools.wraps(func)
-        async def wrapper(*args, **kwargs):
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
             args, kwargs = patch_args(signature, args, kwargs)
 
             return await func(*args, **kwargs)
@@ -82,16 +82,16 @@ def inject(func: TCallable) -> TCallable:
     else:
 
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             args, kwargs = patch_args(signature, args, kwargs)
 
             return func(*args, **kwargs)
 
-    wrapper._patched_func = func
-    return wrapper
+    wrapper._patched_func = func  # type: ignore[attr-defined]
+    return cast(TCallable, wrapper)
 
 
-def is_patched(func: Callable | types.FunctionType) -> bool:
+def is_patched(func: Callable[..., Any]) -> bool:
     """
     Checks if a function has been "patched" by `inject` or `wire`.
 
@@ -125,12 +125,12 @@ def unpatch_method(func: TCallable) -> TCallable:
     :param func: the function to unpatch.
     :return: the unpatched provided function.
     """
-    return getattr(func, "_patched_func", func)
+    return cast(TCallable, getattr(func, "_patched_func", func))
 
 
 def _replace_functions(
     modules: Iterable[types.ModuleType | str],
-    replace: Callable[[Callable], Callable],
+    replace: Callable[[Callable[..., Any]], Callable[..., Any]],
 ) -> None:
     """
     Replace the functions in modules, and the methods of the classes in them.
