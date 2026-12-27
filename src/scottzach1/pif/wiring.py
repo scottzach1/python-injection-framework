@@ -6,34 +6,20 @@
 #
 #        Zac Scott (github.com/scottzach1)
 #
-#  https://github.com/scottzach1/python-injector-framework
+#  https://github.com/scottzach1/python-injection-framework
 
 import functools
 import importlib
 import inspect
 import itertools
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any, TypeVar
 
 from scottzach1.pif.providers.provider import Provider
+from scottzach1.pif.providers.util import intercept_args as intercept
 
 __all__ = ("intercept", "patch_args", "inject", "is_patched", "patch_method", "unpatch_method", "wire", "unwire")
-
-
-def intercept(func):
-    """
-    Intercepts the args and kwargs at runtime evaluating any Provider values.
-    """
-
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        return func(
-            *(a() if isinstance(a, Provider) else a for a in args),
-            **{k: v() if isinstance(v, Provider) else v for k, v in kwargs.items()},
-        )
-
-    return wrapper
 
 
 def patch_args(
@@ -52,11 +38,10 @@ def patch_args(
     for i, (name, value) in enumerate(signature.parameters.items()):
         if isinstance(value.default, Provider) and i >= len(args):
             if value.kind == inspect.Parameter.POSITIONAL_ONLY:
-                args = (
-                    *args,
-                    *(p.default for p in itertools.islice(signature.parameters.values(), len(args), i)),
-                    value.default(),
-                )
+                skipped = [p.default for p in itertools.islice(signature.parameters.values(), len(args), i)]
+                if inspect.Parameter.empty in skipped:
+                    break  # A required argument is missing, so let Python raise its usual TypeError.
+                args = (*args, *skipped, value.default())
             if (
                 value.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
                 and name not in kwargs
@@ -75,6 +60,9 @@ def inject(func: TCallable) -> TCallable:
     :param func: to decorate.
     :return: the decorated function.
     """
+    if is_patched(func):
+        return func
+
     try:
         signature = inspect.signature(func)
     except ValueError:
@@ -83,11 +71,21 @@ def inject(func: TCallable) -> TCallable:
     if not any(p for p in signature.parameters.values() if isinstance(p.default, Provider)):
         return func
 
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        args, kwargs = patch_args(signature, args, kwargs)
+    if inspect.iscoroutinefunction(func):
+        # Stays a coroutine function, which frameworks check for.
+        @functools.wraps(func)
+        async def wrapper(*args, **kwargs):
+            args, kwargs = patch_args(signature, args, kwargs)
 
-        return func(*args, **kwargs)
+            return await func(*args, **kwargs)
+
+    else:
+
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            args, kwargs = patch_args(signature, args, kwargs)
+
+            return func(*args, **kwargs)
 
     wrapper._patched_func = func
     return wrapper
@@ -95,7 +93,7 @@ def inject(func: TCallable) -> TCallable:
 
 def is_patched(func: Callable | types.FunctionType) -> bool:
     """
-    Checks if a function has been "patched" by the `patch_args_decorator`
+    Checks if a function has been "patched" by `inject` or `wire`.
 
     :param func: the function to check.
     :return: True if patched, False otherwise.
@@ -130,31 +128,15 @@ def unpatch_method(func: TCallable) -> TCallable:
     return getattr(func, "_patched_func", func)
 
 
-def wire(modules: list[types.ModuleType | str]) -> None:
+def _replace_functions(
+    modules: Iterable[types.ModuleType | str],
+    replace: Callable[[Callable], Callable],
+) -> None:
     """
-    Patch all methods in the module containing `Provide` default arguments.
+    Replace the functions in modules, and the methods of the classes in them.
 
-    :param modules: list of modules to wire.
-    """
-    for module in modules:
-        if isinstance(module, str):
-            module = importlib.import_module(module)
-
-        for name, obj in inspect.getmembers(module):
-            if inspect.isfunction(obj):
-                if obj is not (patched := patch_method(obj)):
-                    setattr(module, name, patched)
-            elif inspect.isclass(obj):
-                for method_name, method in inspect.getmembers(obj, inspect.isfunction):
-                    if method is not (patched := patch_method(method)):
-                        setattr(obj, method_name, patched)
-
-
-def unwire(modules: list[types.ModuleType]) -> None:
-    """
-    Unpatch all methods in the module containing `Provide` default arguments.
-
-    :param modules: list of modules to wire.
+    :param modules: the modules, or their names.
+    :param replace: gets a function and returns its replacement, or the same one to leave it alone.
     """
     for module in modules:
         if isinstance(module, str):
@@ -162,9 +144,30 @@ def unwire(modules: list[types.ModuleType]) -> None:
 
         for name, obj in inspect.getmembers(module):
             if inspect.isfunction(obj):
-                if obj is not (unpatched := unpatch_method(obj)):
-                    setattr(module, name, unpatched)
+                if obj is not (replacement := replace(obj)):
+                    setattr(module, name, replacement)
             elif inspect.isclass(obj):
-                for method_name, method in inspect.getmembers(obj, inspect.isfunction):
-                    if method is not (unpatched := unpatch_method(method)):
-                        setattr(obj, method_name, unpatched)
+                # The static version keeps staticmethod and classmethod, which have to be put back.
+                for method_name, method in inspect.getmembers_static(obj):
+                    kind = type(method) if isinstance(method, staticmethod | classmethod) else None
+                    func = method.__func__ if kind else method
+                    if inspect.isfunction(func) and func is not (replacement := replace(func)):
+                        setattr(obj, method_name, kind(replacement) if kind else replacement)
+
+
+def wire(modules: Iterable[types.ModuleType | str]) -> None:
+    """
+    Patch all functions and methods in the modules that have `Provider` default arguments.
+
+    :param modules: the modules to wire, or their names.
+    """
+    _replace_functions(modules, patch_method)
+
+
+def unwire(modules: Iterable[types.ModuleType | str]) -> None:
+    """
+    Undo `wire`. This also undoes `inject` for the functions in the modules.
+
+    :param modules: the modules to unwire, or their names.
+    """
+    _replace_functions(modules, unpatch_method)

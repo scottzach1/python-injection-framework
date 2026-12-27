@@ -1,23 +1,46 @@
 [project]
 name = "python-injection-framework"
-version = "1.0.0"
-description = "Another Python Dependency injector framework."
+version = "1.1.0"
+description = "Simple dependency injection for Python"
 readme = "README.md"
 requires-python = "<4.0,>=3.11"
 authors = [
-    { name = "Zac Scott", email = "zac.scott11@gmail.com" },
+    { name = "Zac Scott", email = "me@zaci.dev" },
 ]
-license = { text = "BSD-3" }
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+keywords = ["dependency-injection", "injection", "testing"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/scottzach1/python-injection-framework"
+Issues = "https://github.com/scottzach1/python-injection-framework/issues"
+Changelog = "https://github.com/scottzach1/python-injection-framework/blob/main/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scottzach1"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "CHANGELOG.md"]
 
 [dependency-groups]
 dev = [
-    "anybadge>=1.16.0",
     "coverage>=7.6.12",
-    "pip-audit>=2.8.0",
     "pre-commit>=4.1.0",
     "pytest>=8.3.4",
-    "ruff>=0.9.6",
 ]
 
 [tool.pytest.ini_options]
@@ -26,6 +49,14 @@ log_cli = true
 log_cli_level = "INFO"
 log_cli_format = "%(asctime)s [%(levelname)4s] [%(name)9s] %(message)s (%(filename)s:%(lineno)s)"
 log_cli_date_format = "%Y-%m-%d %H:%M:%S"
+
+[tool.coverage.run]
+source = ["scottzach1"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
 
 [tool.ruff]
 line-length = 120

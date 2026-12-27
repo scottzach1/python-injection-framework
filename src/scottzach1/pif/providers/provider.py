@@ -6,7 +6,7 @@
 #
 #        Zac Scott (github.com/scottzach1)
 #
-#  https://github.com/scottzach1/python-injector-framework
+#  https://github.com/scottzach1/python-injection-framework
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ class Provider(abc.ABC, Generic[T]):
         """
         Evaluate the provider, will select override if present.
         """
-        if self._override:
+        if self._override is not None:
             return self._override()
 
         return self._evaluate()
@@ -72,7 +72,7 @@ class Override(Generic[T]):
         base._override = override
 
     def __enter__(self) -> Override[T]:
-        yield self
+        return self
 
     def disable(self) -> None:
         """

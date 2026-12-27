@@ -1,8 +1,12 @@
+import threading
+import time
 from collections import namedtuple
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from scottzach1.pif import exceptions, providers
+from scottzach1.pif.providers.provider import Override
 
 
 def test_override_standard_shallow():
@@ -307,3 +311,53 @@ def test_transitive_singleton_override():
         provider_b.override_existing("a"),
     ):
         assert model_1 == provider()  # Overriding does not change the cached value.
+
+
+def test_override_contextmanager_as():
+    """
+    Checking that `with ... as` gives the override, which can then be disabled early.
+    """
+    provider = providers.ExistingSingleton("a")
+
+    with provider.override_existing("b") as override:
+        assert isinstance(override, Override)
+        assert provider() == "b"
+        override.disable()
+        assert provider() == "a"
+
+    assert provider() == "a"
+
+
+def test_singleton_threads():
+    """
+    Checking the singleton provider creates only once when several threads need it at the same time.
+    """
+    created = []
+    barrier = threading.Barrier(8)
+
+    def create():
+        time.sleep(0.05)  # Long enough for every thread to get here, if nothing stops them.
+        created.append(object())
+        return created[-1]
+
+    provider = providers.Singleton(create)
+
+    def evaluate(_):
+        barrier.wait()
+        return provider()
+
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(evaluate, range(8)))
+
+    assert len(created) == 1
+    assert all(result is created[0] for result in results)
+
+
+def test_exception_messages():
+    """
+    Checking that exceptions have a tidy message.
+    """
+    error = exceptions.BlankProviderException()
+    assert str(error) == "Attempted to evaluate a BlankProvider. Make sure to override this first!"
+    assert str(exceptions.PifException("custom")) == "custom"
+    assert repr(exceptions.PifException("custom")) == "PifException('custom')"

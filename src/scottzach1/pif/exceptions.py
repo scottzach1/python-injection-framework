@@ -1,3 +1,6 @@
+import inspect
+
+
 class PifException(Exception):
     """
     Any custom exception thrown by the Python Injection Framework (PIF).
@@ -5,15 +8,15 @@ class PifException(Exception):
 
     msg: str
 
-    def __init__(self, msg: str = None, *args):
+    def __init__(self, msg: str | None = None, *args):
         super().__init__(*args)
-        self.msg = msg or self.__doc__
+        self.msg = msg or inspect.cleandoc(self.__doc__ or "")
 
     def __str__(self):
         return self.msg
 
     def __repr__(self):
-        return f"<{type(self)}({self.msg!r})>"
+        return f"{type(self).__name__}({self.msg!r})"
 
 
 class BlankProviderException(PifException):

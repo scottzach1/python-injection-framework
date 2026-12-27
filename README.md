@@ -1,164 +1,142 @@
-# Python Injection Framework (PIF)
+<h1 align="center">
+  <img src="https://raw.githubusercontent.com/scottzach1/python-injection-framework/main/docs/media/banner.webp" alt="Python Injection Framework: Simple dependency injection for Python">
+</h1>
 
-[![python](https://github.com/scottzach1/Python-Injector-Framework/blob/gh-pages/python.svg?raw=true)](https://github.com/scottzach1/Python-Injector-Framework/)
-[![version](https://github.com/scottzach1/Python-Injector-Framework/blob/gh-pages/version.svg?raw=true)](https://github.com/scottzach1/Python-Injector-Framework/)
-[![coverage](https://github.com/scottzach1/Python-Injector-Framework/blob/gh-pages/coverage.svg?raw=true)](https://github.com/scottzach1/Python-Injector-Framework/)
-[![pytest](https://github.com/scottzach1/Python-Injector-Framework/blob/gh-pages/pytest.svg?raw=true)](https://github.com/scottzach1/Python-Injector-Framework/)
-[![ruff](https://github.com/scottzach1/Python-Injector-Framework/blob/gh-pages/ruff.svg?raw=true)](https://github.com/scottzach1/Python-Injector-Framework/)
-[![audit](https://github.com/scottzach1/Python-Injector-Framework/blob/gh-pages/audit.svg?raw=true)](https://github.com/scottzach1/Python-Injector-Framework/)
+<p align="center">
+  <a href="https://github.com/scottzach1/python-injection-framework/actions/workflows/pipeline.yml"><img src="https://github.com/scottzach1/python-injection-framework/actions/workflows/pipeline.yml/badge.svg?branch=main" alt="Checks"></a>
+  <a href="https://pypi.org/project/python-injection-framework/"><img src="https://img.shields.io/pypi/v/python-injection-framework" alt="Latest version on PyPI"></a>
+  <a href="https://github.com/scottzach1/python-injection-framework/blob/main/LICENSE"><img src="https://img.shields.io/github/license/scottzach1/python-injection-framework" alt="Licence"></a>
+  <a href="https://github.com/scottzach1/python-injection-framework/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11 or later"></a>
+</p>
 
-A simple Python dependency injection framework.
+Python Injection Framework (PIF) fills in the arguments of your functions. You give an
+argument a *provider* as its default value, and PIF calls the provider when the function
+is called without that argument. In tests, you replace the provider instead of patching
+modules.
 
-## Usage
+It is small, has no dependencies, and is for people who want dependency injection without
+a container or configuration files.
 
-You can install this project from pypi.
+```python
+from scottzach1.pif import providers, wiring
 
-```shell
+
+class Client:
+    def __init__(self, url: str):
+        self.url = url
+
+
+ClientProvider = providers.Singleton(Client, url="https://example.com")
+
+
+@wiring.inject
+def fetch(path: str, client: Client = ClientProvider) -> str:
+    return f"{client.url}/{path}"
+
+
+assert fetch("users") == "https://example.com/users"
+
+# In a test, or anywhere else:
+with ClientProvider.override_existing(Client("https://test.local")):
+    assert fetch("users") == "https://test.local/users"
+```
+
+## Installing
+
+```sh
 pip install python-injection-framework
 ```
 
-### Dependency Injection
+Or `uv add python-injection-framework`. It needs Python 3.11 or later.
 
-The injection framework is configured to inject any default values for method arguments that are instances
-of `providers.Provider`.
+## Using it
 
-This implementation works by wrapping decorators around methods any patching any unfilled `providers.Provider` default
-arguments at runtime.
+### Providers
 
-All dependency injection is lazily evaluated so providers are only evaluated when a method is called. This approach is
-optimal as it reduces necessary computation for expensive services and reduces
+| Provider                           | What it gives                                                       |
+|:-----------------------------------|:--------------------------------------------------------------------|
+| `Singleton(func, *args, **kwargs)` | The result of `func`, which is called once, on first use            |
+| `Factory(func, *args, **kwargs)`   | A new result of `func` each time                                    |
+| `ExistingSingleton(value)`         | A value that you already have                                       |
+| `Blank()`                          | Nothing: it raises `BlankProviderException` until you override it   |
 
-#### Decorator Injection
-
-With this approach you can automatically inject functions at load time using the `@wiring.inject` decorator.
+The arguments of `Singleton` and `Factory` can be providers too:
 
 ```python
 from scottzach1.pif import providers
-from scottzach1.pif import wiring
 
+Token = providers.Blank()
+Headers = providers.Factory(dict, authorization=Token)
 
-@wiring.inject  # <- automatically injects providers.Provider default arguments!
-def my_function(a: str = providers.ExistingSingleton("hello world")):
-   return a
+Token.override_existing("secret")
 
-
-if __name__ == "__main__":
-   assert "hello world" == my_function()
+assert Headers() == {"authorization": "secret"}
 ```
 
-### Module Injection
+### Injecting
 
-With this approach you can wire all methods in the specified modules.
+`@wiring.inject` handles one function, as in the first example. It also works on `async`
+functions.
+
+`wiring.wire` handles all functions and methods in the modules you give it, so they need no
+decorator. `wiring.unwire` undoes that.
 
 ```python
-from scottzach1.pif import providers
-from scottzach1.pif import wiring
+from scottzach1.pif import providers, wiring
 
 
-def my_function(a: str = providers.ExistingSingleton("hello world")):
-   return a
+def greet(name: str = providers.ExistingSingleton("world")) -> str:
+    return f"hello {name}"
 
 
-if __name__ == "__main__":
-   wiring.wire([__name__])  # <- dynamically inject methods with providers.Provider default arguments!
+wiring.wire([__name__])
 
-   assert "hello world" == my_function()
+assert greet() == "hello world"
+assert greet("you") == "hello you"
 ```
 
 ### Overriding
 
-This package provides a simple mechanism to override providers. This can be very useful when it comes to mocking
-services for testing or dynamically patching application behavior based on application configuration.
-
-#### Standard Overriding
-
-If you want to patch a value all you need to do is call `.override()` on the provider in question. If you are wanting to
-override an existing singleton you may call the convenience method `.override_existing()`.
+`override` replaces a provider with another one, and `override_existing` with a value. Both
+work right away. In a `with` block, they end with the block. Otherwise, call `disable()` on
+what they return.
 
 ```python
 from scottzach1.pif import providers
-from scottzach1.pif import wiring
 
-StringProvider = providers.ExistingSingleton("hello world")
+Name = providers.ExistingSingleton("original")
 
+override = Name.override_existing("first")
+assert Name() == "first"
 
-@wiring.inject
-def my_function(a: str = StringProvider):
-   return a
+with Name.override(providers.Factory(lambda: "second")):
+    assert Name() == "second"
 
+assert Name() == "first"
 
-if __name__ == "__main__":
-   assert "hello world" == my_function()
-
-   override = StringProvider.override_existing("overridden_1")
-
-   assert "overridden_1"
+override.disable()
+assert Name() == "original"
 ```
 
-### Context Managers
+### Good to know
 
-If you want more control around the override lifecycles then you may use the `Override` context manager.
+- Providers are only called when a function needs them, not when it is defined.
+- A `Singleton` keeps its result. Overriding a provider that it was made from changes nothing
+  afterwards, so override the `Singleton` itself.
+- `wire` changes the functions in a module. Code that ran `from module import function` before
+  that still has the old one.
+- Type checkers can object to a provider as the default of an argument with another type, such
+  as `client: Client = ClientProvider`.
 
-```python
-from scottzach1.pif import providers
-from scottzach1.pif import wiring
-
-StringProvider = providers.ExistingSingleton("hello world")
-
-
-@wiring.inject
-def my_function(a: str = StringProvider):
-   return a
-
-
-if __name__ == "__main__":
-   assert "hello world" == my_function()
-
-   OverrideProvider = providers.ExistingSingleton("overridden_1")
-
-   with StringProvider.override(OverrideProvider):
-      assert "overridden_1" == my_function()
-
-      with OverrideProvider.override_existing("overridden_2"):
-         assert "overridden_2" == my_function()  # You can even stack overrides!!
-
-      assert "overridden_1" == my_function()
-
-   assert "hello world" == my_function()
-```
-
-## Examples
-
-If you would like to see more examples, feel free to check out [examples/](examples).
+[examples/](https://github.com/scottzach1/python-injection-framework/tree/main/examples) has a
+small application with a test.
 
 ## Contributing
 
-1. Clone the repository and setup with uv 🪄
+See [CONTRIBUTING.md](https://github.com/scottzach1/python-injection-framework/blob/main/CONTRIBUTING.md).
+Changes are listed in the
+[changelog](https://github.com/scottzach1/python-injection-framework/blob/main/CHANGELOG.md).
 
-    ```shell
-    git clone git@github.com:scottzach1/Python-Injection-Framework.git
-    cd Python-Injection-Framework
-    uv sync --dev
-    ```
+## Licence
 
-2. Configure pre-commit hooks 🪝
-
-    ```shell
-    pre-commit install
-    ```
-
-3. Write your changes! 💻️
-
-4. Run test cases 🧪
-
-    ```shell
-    pytest
-    ```
-
-5. Submit a Pull Request ↖️
-
-## Authors
-
-| [![Zac Scott](https://avatars.githubusercontent.com/u/38968222?s=128&v=4)](https://github.com/scottzach1) |
-|:----------------------------------------------------------------------------------------------------------|
-| [Zac Scott (scottzach1)](https://github.com/scottzach1)                                                   |
+[BSD 3-Clause](https://github.com/scottzach1/python-injection-framework/blob/main/LICENSE)
