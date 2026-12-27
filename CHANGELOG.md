@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [v1.1.0] - Unreleased
+
+### Added
+
+- Support for Python 3.14
+- `wiring.wire()` also handles class methods
+
+### Changed
+
+- A function that is already injected is not wrapped again by `wiring.inject` or `wiring.wire()`
+- An injected coroutine function is still recognised as one, for example by web frameworks
+
+### Fixed
+
+- `Singleton` could create several instances when threads used it for the first time together
+- `wiring.wire()` broke static methods that are called on an instance
+- `with provider.override(...) as override` gave a generator instead of the `Override`
+- A missing positional-only argument was filled with a placeholder instead of raising `TypeError`
+
 ## [v1.0.0] - 2025-02-15
 
 Move to scottzach1 vendor namespace! 📦️
@@ -13,7 +32,7 @@ Move to scottzach1 vendor namespace! 📦️
 
 ### Changed
 
-- Move to scottzach1 vendor namespace (see discussion at [#2](https://github.com/scottzach1/Python-Injection-Framework/issues/2))
+- Move to scottzach1 vendor namespace (see discussion at [#2](https://github.com/scottzach1/python-injection-framework/issues/2))
 
 ### Fixed
 

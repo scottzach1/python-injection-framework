@@ -1,6 +1,6 @@
 # Examples
 
-This directory shows various examples of how to use the Python Injector Framework in your application.
+This directory shows various examples of how to use the Python Injection Framework in your application.
 
 | Name                              | Description                                                                          |
 |:----------------------------------|:-------------------------------------------------------------------------------------|
