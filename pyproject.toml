@@ -28,7 +28,7 @@ Issues = "https://github.com/scottzach1/python-injection-framework/issues"
 Changelog = "https://github.com/scottzach1/python-injection-framework/blob/main/CHANGELOG.md"
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
