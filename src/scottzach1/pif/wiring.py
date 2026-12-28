@@ -87,7 +87,7 @@ def inject(func: TCallable) -> TCallable:
 
             return func(*args, **kwargs)
 
-    wrapper._patched_func = func  # type: ignore[attr-defined]
+    setattr(wrapper, "_patched_func", func)  # noqa: B010 (type checkers do not know this attribute)
     return cast(TCallable, wrapper)
 
 
